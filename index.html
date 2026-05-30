@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Study Tracker">
+<title>Study Tracker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; background: #080c1a; color: #e8e8f0; overscroll-behavior: none; }
+
+  /* ── START SCREEN ── */
+  #start-screen {
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 40px 24px;
+    background: #080c1a;
+  }
+  .start-title { font-size: 28px; font-weight: 700; color: #fff; margin-bottom: 8px; text-align: center; }
+  .start-sub { font-size: 15px; color: rgba(255,255,255,0.38); margin-bottom: 48px; text-align: center; }
+  .subject-cards { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 360px; }
+  .subject-card {
+    padding: 28px 24px; border-radius: 18px; cursor: pointer;
+    border: 0.5px solid rgba(255,255,255,0.1);
+    transition: transform 0.15s, background 0.15s;
+    display: flex; align-items: center; gap: 18px;
+  }
+  .subject-card:active { transform: scale(0.98); }
+  .subject-card.maths { background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.35); }
+  .subject-card.maths:hover { background: rgba(59,130,246,0.18); }
+  .subject-card.physics { background: rgba(220,60,60,0.12); border-color: rgba(220,60,60,0.35); }
+  .subject-card.physics:hover { background: rgba(220,60,60,0.18); }
+  .subject-card.revision { background: rgba(168,85,247,0.12); border-color: rgba(168,85,247,0.35); }
+  .subject-card.revision:hover { background: rgba(168,85,247,0.18); }
+  .subject-icon { font-size: 32px; }
+  .subject-card-text { flex: 1; }
+  .subject-card-name { font-size: 20px; font-weight: 600; color: #fff; }
+  .subject-card-desc { font-size: 13px; color: rgba(255,255,255,0.38); margin-top: 3px; }
+  .subject-arrow { font-size: 18px; color: rgba(255,255,255,0.25); }
+
+  /* ── REVISION SCREEN ── */
+  #revision-screen { display: none; max-width: 680px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
+  #revision-screen.visible { display: flex; }
+  .rev-nav { display: flex; align-items: center; border-bottom: 0.5px solid rgba(255,255,255,0.1); background: #060a16; position: sticky; top: 0; z-index: 10; }
+  .rev-back { padding: 16px 14px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: transparent; color: rgba(255,255,255,0.45); font-family: inherit; transition: color 0.15s; flex-shrink: 0; }
+  .rev-back:hover { color: rgba(255,255,255,0.8); }
+  .rev-title-bar { flex: 1; padding: 16px 0; font-size: 14px; font-weight: 600; color: #a855f7; letter-spacing: 0.04em; text-transform: uppercase; }
+  .rev-body { padding: 24px 20px 40px; }
+  .rev-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+  .rev-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(255,255,255,0.5); cursor: pointer; user-select: none; }
+  .rev-toggle input[type=checkbox] { width: 16px; height: 16px; accent-color: #a855f7; cursor: pointer; }
+  .subj-pill-m { font-size: 10px; padding: 2px 8px; border-radius: 6px; background: rgba(59,130,246,0.18); color: #93c5fd; border: 0.5px solid rgba(59,130,246,0.35); margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+  .subj-pill-p { font-size: 10px; padding: 2px 8px; border-radius: 6px; background: rgba(220,60,60,0.18); color: #fca5a5; border: 0.5px solid rgba(220,60,60,0.35); margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+  .rev-empty { text-align: center; padding: 64px 20px; color: rgba(255,255,255,0.25); font-size: 14px; line-height: 1.6; }
+  @media (min-width: 480px) { .rev-body { padding: 32px 32px 48px; } }
+
+  /* ── APP SHELL ── */
+  #app { display: none; max-width: 680px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
+  #app.visible { display: flex; }
+
+  .app-nav { display: flex; border-bottom: 0.5px solid rgba(255,255,255,0.1); background: #060a16; position: sticky; top: 0; z-index: 10; }
+  .back-btn { padding: 16px 14px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: transparent; color: rgba(255,255,255,0.45); font-family: inherit; transition: color 0.15s; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .back-btn:hover { color: rgba(255,255,255,0.8); }
+  .nav-tabs { display: flex; flex: 1; }
+  .nav-btn { flex: 1; padding: 16px 12px; font-size: 14px; font-weight: 500; cursor: pointer; border: none; background: transparent; color: rgba(255,255,255,0.5); letter-spacing: 0.02em; transition: color 0.15s; font-family: inherit; border-bottom: 2px solid transparent; }
+
+  /* accent classes applied via JS */
+  .accent-maths .nav-btn.active { color: #fff; border-bottom-color: #3b82f6; }
+  .accent-physics .nav-btn.active { color: #fff; border-bottom-color: #dc3c3c; }
+  .nav-btn:hover:not(.active) { color: rgba(255,255,255,0.8); }
+
+  .subject-badge {
+    padding: 16px 0 16px 4px; display: flex; align-items: center;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.04em;
+    text-transform: uppercase; white-space: nowrap;
+  }
+  .accent-maths .subject-badge { color: #3b82f6; }
+  .accent-physics .subject-badge { color: #dc3c3c; }
+
+  /* ── PANELS ── */
+  .panel { display: none; padding: 24px 20px 40px; flex: 1; }
+  .panel.active { display: block; }
+  @media (min-width: 480px) { .panel { padding: 32px 32px 48px; } }
+
+  /* ── TYPOGRAPHY ── */
+  .page-title { font-size: 22px; font-weight: 600; color: #fff; margin-bottom: 4px; }
+  .page-sub { font-size: 14px; color: rgba(255,255,255,0.38); margin-bottom: 28px; }
+
+  /* ── FORM ── */
+  .field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 16px; }
+  .field label { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.45); letter-spacing: 0.08em; text-transform: uppercase; }
+  .field select, .field textarea {
+    background: rgba(255,255,255,0.07); border: 0.5px solid rgba(255,255,255,0.16);
+    border-radius: 10px; color: #e8e8f0; font-family: inherit; font-size: 15px;
+    padding: 12px 16px; outline: none; width: 100%;
+    transition: border-color 0.15s, background 0.15s;
+    appearance: none; -webkit-appearance: none;
+  }
+  .field select option { background: #0d1530; color: #e8e8f0; }
+  .accent-maths .field select:focus, .accent-maths .field textarea:focus { border-color: rgba(59,130,246,0.7); background: rgba(255,255,255,0.1); }
+  .accent-physics .field select:focus, .accent-physics .field textarea:focus { border-color: rgba(220,60,60,0.7); background: rgba(255,255,255,0.1); }
+  .field textarea { resize: none; height: 110px; line-height: 1.6; }
+  .field textarea::placeholder { color: rgba(255,255,255,0.25); }
+  .select-wrap { position: relative; }
+  .select-wrap::after { content: ''; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); border: 5px solid transparent; border-top: 6px solid rgba(255,255,255,0.4); pointer-events: none; }
+
+  /* ── CONFIDENCE ── */
+  .conf-label { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.45); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+  .conf-row { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+  .conf-opt { flex: 1; min-width: calc(50% - 4px); padding: 12px 6px; border-radius: 10px; border: 0.5px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); cursor: pointer; text-align: center; font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.5); transition: all 0.15s; font-family: inherit; }
+  .conf-opt.sel-red { background: rgba(224,74,74,0.18); border-color: rgba(224,74,74,0.55); color: #f07070; }
+  .conf-opt.sel-amber { background: rgba(220,155,40,0.18); border-color: rgba(220,155,40,0.55); color: #e8b84b; }
+  .conf-opt.sel-blue { background: rgba(80,140,240,0.18); border-color: rgba(80,140,240,0.55); color: #7eb5f5; }
+  .conf-opt.sel-green { background: rgba(50,180,120,0.18); border-color: rgba(50,180,120,0.55); color: #4dcf96; }
+
+  /* ── BUTTONS ── */
+  .accent-maths .primary-btn { background: #3b82f6; }
+  .accent-maths .primary-btn:active { background: #5a9cf8; }
+  .accent-physics .primary-btn { background: #dc3c3c; }
+  .accent-physics .primary-btn:active { background: #e85c5c; }
+  .primary-btn { width: 100%; padding: 15px; border-radius: 12px; border: none; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.15s, transform 0.1s; }
+  .primary-btn:active { transform: scale(0.99); }
+
+  /* ── TOAST ── */
+  .toast { display: none; background: rgba(50,180,120,0.12); border: 0.5px solid rgba(50,180,120,0.4); color: #4dcf96; border-radius: 10px; padding: 13px 16px; font-size: 14px; margin-bottom: 20px; }
+  .toast.show { display: block; }
+
+  /* ── REVIEW ── */
+  .review-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
+  .filter-wrap { display: flex; gap: 6px; flex-wrap: wrap; }
+  .filter-btn { padding: 6px 13px; border-radius: 20px; border: 0.5px solid rgba(255,255,255,0.14); background: transparent; color: rgba(255,255,255,0.5); font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+  .accent-maths .filter-btn.active { background: rgba(59,130,246,0.2); border-color: rgba(59,130,246,0.55); color: #93c5fd; }
+  .accent-physics .filter-btn.active { background: rgba(220,60,60,0.2); border-color: rgba(220,60,60,0.55); color: #fca5a5; }
+  .filter-btn.f-red { color: rgba(240,112,112,0.7); border-color: rgba(224,74,74,0.25); }
+  .filter-btn.f-red.active { background: rgba(224,74,74,0.15); border-color: rgba(224,74,74,0.5); color: #f07070; }
+
+  /* ── TOPIC CARDS ── */
+  .topic-list { display: flex; flex-direction: column; gap: 10px; }
+  .topic-card { background: rgba(255,255,255,0.04); border: 0.5px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 16px; transition: background 0.15s; }
+  .topic-card.expanded { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.15); }
+  .card-header { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .conf-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .dot-red { background: #e04a4a; }
+  .dot-amber { background: #dc9b28; }
+  .dot-blue { background: #5a8fe0; }
+  .dot-green { background: #32b478; }
+  .card-name { font-size: 14px; font-weight: 500; color: #e8e8f0; flex: 1; min-width: 0; line-height: 1.3; }
+  .card-sub { font-size: 12px; color: rgba(255,255,255,0.32); margin-top: 3px; }
+  .card-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .chevron { font-size: 13px; color: rgba(255,255,255,0.3); transition: transform 0.2s; }
+  .topic-card.expanded .chevron { transform: rotate(180deg); }
+  .hours-ctrl { display: flex; align-items: center; gap: 5px; font-size: 13px; color: rgba(255,255,255,0.5); }
+  .hours-btn { width: 26px; height: 26px; border-radius: 50%; border: 0.5px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.75); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1; font-family: inherit; }
+  .hours-btn:active { background: rgba(255,255,255,0.15); }
+  .revise-pill { font-size: 11px; padding: 4px 10px; border-radius: 20px; border: 0.5px solid rgba(224,74,74,0.35); color: rgba(240,112,112,0.65); background: rgba(224,74,74,0.07); cursor: pointer; white-space: nowrap; font-family: inherit; transition: all 0.15s; }
+  .revise-pill.flagged { background: rgba(224,74,74,0.2); border-color: rgba(224,74,74,0.6); color: #f07070; }
+  .card-body { display: none; margin-top: 14px; padding-top: 14px; border-top: 0.5px solid rgba(255,255,255,0.08); }
+  .topic-card.expanded .card-body { display: block; }
+  .card-actions { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+
+  /* ── SUMMARY BOX ── */
+  .accent-maths .summary-box { background: rgba(59,130,246,0.09); border: 0.5px solid rgba(59,130,246,0.22); }
+  .accent-maths .summary-label { color: rgba(147,197,253,0.65); }
+  .accent-maths .edit-link { color: rgba(147,197,253,0.55); }
+  .accent-maths .edit-link:hover { color: #93c5fd; }
+  .accent-physics .summary-box { background: rgba(220,60,60,0.09); border: 0.5px solid rgba(220,60,60,0.22); }
+  .accent-physics .summary-label { color: rgba(252,165,165,0.65); }
+  .accent-physics .edit-link { color: rgba(252,165,165,0.55); }
+  .accent-physics .edit-link:hover { color: #fca5a5; }
+  .summary-box { border-radius: 10px; padding: 13px 14px; margin-bottom: 14px; }
+  .summary-label { font-size: 10px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; margin-bottom: 7px; }
+  .summary-text { font-size: 13px; color: rgba(255,255,255,0.72); line-height: 1.65; }
+  .edit-link { font-size: 12px; cursor: pointer; margin-top: 8px; display: inline-block; }
+  .logs-label { font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.32); letter-spacing: 0.09em; text-transform: uppercase; margin-bottom: 9px; }
+  .log-entry { display: flex; gap: 10px; margin-bottom: 9px; font-size: 13px; }
+  .log-date { color: rgba(255,255,255,0.32); min-width: 60px; flex-shrink: 0; font-size: 12px; padding-top: 1px; }
+  .log-note { color: rgba(255,255,255,0.65); line-height: 1.55; }
+  .empty-state { text-align: center; padding: 64px 20px; color: rgba(255,255,255,0.25); font-size: 14px; line-height: 1.6; }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.25; }
+
+  /* ── MODAL ── */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: flex-end; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #111827; border-radius: 20px 20px 0 0; padding: 24px 20px 40px; width: 100%; max-width: 680px; }
+  .modal h3 { font-size: 16px; font-weight: 600; color: #fff; margin-bottom: 14px; }
+  .modal textarea { width: 100%; background: rgba(255,255,255,0.07); border: 0.5px solid rgba(255,255,255,0.16); border-radius: 10px; color: #e8e8f0; font-family: inherit; font-size: 14px; padding: 12px 14px; outline: none; resize: none; height: 120px; line-height: 1.6; }
+  .modal-btns { display: flex; gap: 10px; margin-top: 14px; }
+  .accent-maths .modal-save { background: #3b82f6; }
+  .accent-physics .modal-save { background: #dc3c3c; }
+  .modal-save { flex: 1; padding: 13px; border-radius: 10px; border: none; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .modal-cancel { flex: 1; padding: 13px; border-radius: 10px; border: 0.5px solid rgba(255,255,255,0.15); background: transparent; color: rgba(255,255,255,0.6); font-size: 15px; font-weight: 500; cursor: pointer; font-family: inherit; }
+
+  /* ── RP PILL ── */
+  .rp-pill { font-size: 10px; padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.4); margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<!-- START SCREEN -->
+<div id="start-screen">
+  <p class="start-title">Study Tracker</p>
+  <p class="start-sub">Choose a subject to get started</p>
+  <div class="subject-cards">
+    <div class="subject-card maths" onclick="openSubject('maths')">
+      <div class="subject-icon">📐</div>
+      <div class="subject-card-text">
+        <div class="subject-card-name">Maths</div>
+        <div class="subject-card-desc">Edexcel A Level · Year 2 Pure</div>
+      </div>
+      <div class="subject-arrow">›</div>
+    </div>
+    <div class="subject-card physics" onclick="openSubject('physics')">
+      <div class="subject-icon">⚛️</div>
+      <div class="subject-card-text">
+        <div class="subject-card-name">Physics</div>
+        <div class="subject-card-desc">A Level · Years 12 &amp; 13</div>
+      </div>
+      <div class="subject-arrow">›</div>
+    </div>
+    <div class="subject-card revision" onclick="openRevision()">
+      <div class="subject-icon">📚</div>
+      <div class="subject-card-text">
+        <div class="subject-card-name">Revision</div>
+        <div class="subject-card-desc">All subjects · Priority order</div>
+      </div>
+      <div class="subject-arrow">›</div>
+    </div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="app">
+  <nav class="app-nav">
+    <button class="back-btn" onclick="goBack()">← Subjects</button>
+    <div class="nav-tabs">
+      <button class="nav-btn active" onclick="switchPanel('log',event)">Log lesson</button>
+      <button class="nav-btn" onclick="switchPanel('review',event)">Review</button>
+    </div>
+    <span class="subject-badge" id="subject-badge"></span>
+  </nav>
+
+  <div id="panel-log" class="panel active">
+    <p class="page-title">What did you cover today?</p>
+    <p class="page-sub">Select a topic and note your thoughts.</p>
+    <div id="toast" class="toast">Lesson logged successfully.</div>
+    <div class="field">
+      <label>Chapter / Topic</label>
+      <div class="select-wrap">
+        <select id="sel-chapter" onchange="updateLessons()">
+          <option value="">Select topic...</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Lesson</label>
+      <div class="select-wrap">
+        <select id="sel-lesson">
+          <option value="">Select lesson...</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Your thoughts &amp; any issues</label>
+      <textarea id="log-note" placeholder="e.g. Understood the method but made sign errors on the harder questions..."></textarea>
+    </div>
+    <p class="conf-label">How did it go?</p>
+    <div class="conf-row">
+      <button class="conf-opt" onclick="setConf('red',this)">Struggled</button>
+      <button class="conf-opt" onclick="setConf('amber',this)">Getting there</button>
+      <button class="conf-opt" onclick="setConf('blue',this)">Needs practice</button>
+      <button class="conf-opt" onclick="setConf('green',this)">Confident</button>
+    </div>
+    <button class="primary-btn" onclick="submitLog()">Log lesson</button>
+  </div>
+
+  <div id="panel-review" class="panel">
+    <div class="review-header">
+      <p class="page-title">Review</p>
+      <div class="filter-wrap">
+        <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+        <button class="filter-btn f-red" onclick="setFilter('red',this)">Struggling</button>
+        <button class="filter-btn" onclick="setFilter('revise',this)">Flagged</button>
+      </div>
+    </div>
+    <div class="topic-list" id="topic-list"></div>
+    <div id="empty-review" class="empty-state" style="display:none;">
+      <div class="empty-icon">📋</div>
+      No entries yet.<br>Log a lesson to see it here.
+    </div>
+  </div>
+</div>
+
+<!-- REVISION SCREEN -->
+<div id="revision-screen">
+  <nav class="rev-nav">
+    <button class="rev-back" onclick="closeRevision()">← Subjects</button>
+    <span class="rev-title-bar">Revision priority</span>
+  </nav>
+  <div class="rev-body">
+    <div class="rev-header">
+      <p class="page-title">All topics</p>
+      <label class="rev-toggle">
+        <input type="checkbox" id="hide-confident" onchange="renderRevision()">
+        Hide confident
+      </label>
+    </div>
+    <div class="topic-list" id="rev-list"></div>
+    <div id="rev-empty" class="rev-empty" style="display:none;">
+      📋<br><br>No lessons logged yet.<br>Log lessons in Maths or Physics first.
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <h3>Edit summary</h3>
+    <textarea id="modal-textarea"></textarea>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModalDirect()">Cancel</button>
+      <button class="modal-save" onclick="saveModal()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── SYLLABUSES ───────────────────────────────────────────────
+
+const MATHS_SYLLABUS = {
+  "1 — Algebraic methods": ["1.1 Proof by contradiction","1.2 Algebraic fractions","1.3 Partial fractions","1.4 Repeated factors","1.5 Algebraic division"],
+  "2 — Functions and graphs": ["2.1 The modulus function","2.2 Functions and mappings","2.3 Composite functions","2.4 Inverse functions","2.5 y=|f(x)| and y=f(|x|)","2.6 Combining transformations","2.7 Solving modulus problems"],
+  "3 — Sequences and series": ["3.1 Arithmetic sequences","3.2 Arithmetic series","3.3 Geometric sequences","3.4 Geometric series","3.5 Sum to infinity","3.6 Sigma notation","3.7 Recurrence relations","3.8 Modelling with series"],
+  "4 — Binomial expansion": ["4.1 Expanding (1+x)^n","4.2 Expanding (a+bx)^n","4.3 Using partial fractions"],
+  "5 — Radians": ["5.1 Radian measure","5.2 Arc length","5.3 Areas of sectors and segments","5.4 Solving trigonometric equations","5.5 Small angle approximations"],
+  "6 — Trigonometric functions": ["6.1 Secant, cosecant and cotangent","6.2 Graphs of sec, cosec and cot","6.3 Using sec, cosec and cot","6.4 Trigonometric identities","6.5 Inverse trigonometric functions"],
+  "7 — Trigonometry and modelling": ["7.1 Addition formulae","7.2 Using the angle addition formulae","7.3 Double-angle formulae","7.4 Solving trigonometric equations","7.5 Simplifying a cos x ± b sin x","7.6 Proving trigonometric identities","7.7 Modelling with trig functions"],
+  "8 — Parametric equations": ["8.1 Parametric equations","8.2 Using trigonometric identities","8.3 Curve sketching","8.4 Points of intersection","8.5 Modelling with parametric equations"],
+  "9 — Differentiation": ["9.1 Differentiating sin x and cos x","9.2 Differentiating exponentials and logarithms","9.3 The chain rule","9.4 The product rule","9.5 The quotient rule","9.6 Differentiating trigonometric functions","9.7 Parametric differentiation","9.8 Implicit differentiation","9.9 Using second derivatives","9.10 Rates of change"],
+  "10 — Numerical methods": ["10.1 Locating roots","10.2 Iteration","10.3 The Newton-Raphson method","10.4 Applications to modelling"],
+  "11 — Integration": ["11.1 Integrating standard functions","11.2 Integrating f(ax+b)","11.3 Using trigonometric identities","11.4 Reverse chain rule","11.5 Integration by substitution","11.6 Integration by parts","11.7 Partial fractions","11.8 Finding areas","11.9 The trapezium rule","11.10 Solving differential equations","11.11 Modelling with differential equations"],
+  "12 — Vectors": ["12.1 3D coordinates","12.2 Vectors in 3D","12.3 Solving geometric problems","12.4 Application to mechanics"]
+};
+
+const PHYSICS_SYLLABUS = {
+  "Mechanics": [
+    "B1 Components of a vector",
+    "B2 Adding vectors",
+    "Moments and equilibrium",
+    "B3 1D constant acceleration",
+    "B4 Trajectories",
+    "B8 Work, energy and power",
+    "F1 Force, momentum and impulse",
+    "F2 Momentum conservation",
+    "RP3 Determination of g by freefall"
+  ],
+  "Maths skills & Measurements": [
+    "A1 Using and rearranging equations",
+    "A2 Derived and base SI units",
+    "A3 Standard form and prefixes",
+    "A4 Converting units",
+    "A5 Gradients and intercepts of graphs",
+    "A6 Equations of graphs",
+    "A7 Area under the line on a graph",
+    "A8 More area under the line on a graph",
+    "A9 Factor and percentage changes",
+    "A10 Proportionality",
+    "E1 Absolute uncertainties",
+    "E2 Relative uncertainties",
+    "E3 Propagating uncertainties",
+    "E4 Accuracy and percentage difference"
+  ],
+  "Materials": [
+    "B7 Springs",
+    "B6 Stress, strain and Young's modulus",
+    "B9 Energy, springs and materials",
+    "RP4 Determination of the Young modulus"
+  ],
+  "Waves and Optics": [
+    "D1 Amplitude and intensity",
+    "D2 Polarisation",
+    "D3 Path difference",
+    "D4 Interference",
+    "D5 Standing waves",
+    "D8 Refraction and total internal reflection",
+    "RP Investigation into variation of frequency with stationary waves",
+    "RP Investigation of the effects of interference"
+  ],
+  "Electricity": [
+    "C1 Combinations of resistors and resistivity",
+    "C2 Charge carriers",
+    "C3 More charge carriers",
+    "C4 Kirchhoff's Laws",
+    "C5 Potential dividers",
+    "C6 Internal resistance",
+    "RP5 Determination of the resistivity of a wire",
+    "RP6 Investigation of EMF and internal resistance"
+  ],
+  "Particles and Radiation": [
+    "D6 Photoelectric effect",
+    "D7 Quantum calculations",
+    "D9 Atomic spectra",
+    "J1 Nuclear decay equations"
+  ],
+  "Circular Motion": [
+    "F3 Units of rotary motion",
+    "F4 Centripetal acceleration"
+  ],
+  "Thermal Physics": [
+    "G1 Kelvin scale of temperature",
+    "G2 Gas laws",
+    "G3 Heat capacity",
+    "G4 Latent heat and heat capacity",
+    "RP8 Investigating gas laws"
+  ],
+  "Simple Harmonic Motion": [
+    "F7 Oscillations",
+    "RP7 Investigating SHM"
+  ],
+  "Fields": [
+    "F5 Newtonian gravity",
+    "F6 Gravity and orbits",
+    "H1 Uniform electric fields",
+    "H2 Radial electric fields",
+    "H3 Speed of electron in electric field",
+    "H9 Energies and potentials of charges in electric fields",
+    "H4 Force on a conductor in a magnetic field",
+    "H5 Force on a particle in a magnetic field",
+    "H6 Circular paths of particles in magnetic fields",
+    "H7 Magnetic flux and Faraday's Law",
+    "H8 Transformers",
+    "RP10 Investigating how the magnetic force on a wire varies",
+    "RP11 Investigating induced effects using a search coil and oscilloscope"
+  ],
+  "Capacitors": [
+    "I1 Charge and energy with capacitors",
+    "I2 Capacitor networks",
+    "I3 Discharge of a capacitor",
+    "RP9 Investigating charge and discharge of capacitors"
+  ],
+  "Nuclear Physics": [
+    "J2 Activity, half life and decay",
+    "J3 Nuclear decay with time",
+    "J4 Energy in nuclear reactions and binding energy",
+    "RP12 Investigation of the inverse square law for gamma radiation"
+  ],
+  "Astrophysics": [
+    "Astrophysics (see scheme of work)"
+  ]
+};
+
+// ─── MATHS SUMMARIES ─────────────────────────────────────────
+
+const MATHS_SUMMARIES = {
+  "1.1 Proof by contradiction": "Assume the negation of what you want to prove, then show this leads to a logical contradiction, thereby confirming the original statement must be true. A common pitfall is not being explicit enough about the assumption made at the start — always state clearly what you are assuming false.",
+  "1.2 Algebraic fractions": "Algebraic fractions are simplified, added, subtracted, multiplied, and divided using the same rules as numerical fractions — find common denominators, factorise numerators and denominators fully before cancelling. Students often cancel terms that are added rather than multiplied, for example incorrectly simplifying (x+2)/(x+3).",
+  "1.3 Partial fractions": "Partial fractions decompose a single algebraic fraction into a sum of simpler fractions by writing unknowns over each factor of the denominator and solving for the constants. The most common error is using the wrong form — linear factors need A/(ax+b), repeated factors need an extra A/(ax+b)² term.",
+  "1.4 Repeated factors": "When the denominator contains a repeated linear factor (ax+b)², the partial fraction decomposition requires two separate terms: A/(ax+b) and B/(ax+b)². Forgetting to include both terms for the repeated factor is the key pitfall.",
+  "1.5 Algebraic division": "Polynomial long division is used to divide one polynomial by another, particularly to convert improper fractions into a mixed expression. Students often make sign errors during the subtraction steps — take care to subtract the entire term.",
+  "2.1 The modulus function": "The modulus function |f(x)| gives the non-negative magnitude of f(x), reflecting any part of the graph below the x-axis up above it. When solving |f(x)| = k, always consider both f(x) = k and f(x) = -k as separate cases.",
+  "2.2 Functions and mappings": "A function is a mapping where every input has exactly one output; one-to-one and many-to-one mappings are functions, but one-to-many mappings are not. Students often confuse the domain (inputs) and range (outputs), or forget to restrict the domain so that a mapping qualifies as a function.",
+  "2.3 Composite functions": "The composite function fg(x) means apply g first, then apply f — so fg(x) = f(g(x)). The order matters: fg and gf are generally different, and the domain of fg is restricted to inputs of g whose outputs lie in the domain of f.",
+  "2.4 Inverse functions": "The inverse function f⁻¹(x) undoes f(x); geometrically it is a reflection of y = f(x) in the line y = x. A function must be one-to-one to have an inverse — if it is not, you must restrict the domain first.",
+  "2.5 y=|f(x)| and y=f(|x|)": "y = |f(x)| reflects any part of y = f(x) that is below the x-axis to above it; y = f(|x|) reflects the right-hand half in the y-axis. Students frequently confuse which transformation applies to which graph.",
+  "2.6 Combining transformations": "Multiple graph transformations can be applied in sequence; order matters when a stretch and a translation in the same direction are combined. Inside the function brackets affects x in the opposite direction — f(x+a) shifts left for positive a.",
+  "2.7 Solving modulus problems": "Equations and inequalities involving moduli are solved by splitting into cases based on when the expression inside is positive or negative. Always verify solutions in the original equation — squaring both sides can introduce spurious answers.",
+  "3.1 Arithmetic sequences": "An arithmetic sequence has a constant common difference d; the nth term is aₙ = a + (n-1)d. Confusing the first term a with the zeroth term (a - d) is a frequent error when writing the general term.",
+  "3.2 Arithmetic series": "The sum of the first n terms is Sₙ = n/2 (2a + (n-1)d) or Sₙ = n/2 (a + l). Students often use the wrong formula or substitute n incorrectly.",
+  "3.3 Geometric sequences": "A geometric sequence has a constant common ratio r; the nth term is aₙ = arⁿ⁻¹. A common mistake is misidentifying r when terms alternate in sign (r is negative).",
+  "3.4 Geometric series": "The sum of the first n terms is Sₙ = a(1 - rⁿ)/(1 - r). Errors arise from sign mistakes when r is negative, or from using the infinite sum formula for a finite sum.",
+  "3.5 Sum to infinity": "For |r| < 1, the sum to infinity is S∞ = a/(1 - r). Always check |r| < 1 before applying — if |r| ≥ 1 the series diverges.",
+  "3.6 Sigma notation": "Sigma notation Σ compactly expresses the sum of a sequence; the limits give the first and last index values. Be careful with the starting index — it is not always 1.",
+  "3.7 Recurrence relations": "A recurrence relation defines each term using previous terms; substitute iteratively from the given first term. Track which term number you are on at each step to avoid going one step too far.",
+  "3.8 Modelling with series": "Arithmetic and geometric series model real-world situations such as savings or depreciation; identify whether the scenario has a constant difference or constant multiplier. Extract the first term and ratio carefully from the context before applying formulae.",
+  "4.1 Expanding (1+x)^n": "The binomial expansion of (1+x)ⁿ for rational n is an infinite series valid for |x| < 1. Students often forget the validity condition |x| < 1 when n is not a positive integer.",
+  "4.2 Expanding (a+bx)^n": "Factor out aⁿ first to write (a+bx)ⁿ = aⁿ(1+bx/a)ⁿ, then expand using the standard series. The validity condition becomes |bx/a| < 1 — this is frequently overlooked.",
+  "4.3 Using partial fractions": "Split a rational function into partial fractions first, then expand each fraction separately using the binomial series. The validity range of the combined expansion is the most restrictive of the individual ranges.",
+  "5.1 Radian measure": "Radians measure angles as arc length divided by radius; π radians = 180°. Always check whether degrees or radians are required — many standard results only hold in radians.",
+  "5.2 Arc length": "Arc length is s = rθ with θ in radians. Using degrees instead of radians is the most common error.",
+  "5.3 Areas of sectors and segments": "Sector area is A = ½r²θ; segment area subtracts the triangle ½r²sinθ. Students often confuse sector and segment, or forget to subtract the triangle.",
+  "5.4 Solving trigonometric equations": "Find the principal value then use symmetry of the trig graph to find all solutions in the required interval. Missing solutions by only finding the principal value is a very common loss of marks.",
+  "5.5 Small angle approximations": "For small θ in radians: sin θ ≈ θ, cos θ ≈ 1 - θ²/2, tan θ ≈ θ. These approximations only hold for small θ in radians.",
+  "6.1 Secant, cosecant and cotangent": "sec x = 1/cos x, cosec x = 1/sin x, cot x = 1/tan x. Students often invert the wrong function — sec is the reciprocal of cosine, not sine.",
+  "6.2 Graphs of sec, cosec and cot": "These graphs have vertical asymptotes where the original trig function is zero. Sketch the original trig function first, then draw asymptotes at its zeros.",
+  "6.3 Using sec, cosec and cot": "Simplify by converting to sin, cos, tan, or using 1 + tan²x = sec²x and 1 + cot²x = cosec²x. Students often use sin²x + cos²x = 1 when a derived identity is more appropriate.",
+  "6.4 Trigonometric identities": "The key identities are sin²x + cos²x = 1, 1 + tan²x = sec²x, 1 + cot²x = cosec²x. When proving an identity, work on one side only — never move terms across as if it were an equation.",
+  "6.5 Inverse trigonometric functions": "arcsin has range [-π/2, π/2], arccos has range [0, π], arctan has range (-π/2, π/2). Students often forget these range restrictions when interpreting the output.",
+  "7.1 Addition formulae": "The addition formulae express sin(A±B), cos(A±B), tan(A±B) in terms of sin and cos of A and B. A common error is the sign in cos(A+B) = cosAcosB - sinAsinB (minus, not plus).",
+  "7.2 Using the angle addition formulae": "Use addition formulae to find exact values at angles like 75° by expressing them as sums of standard angles. Know exact values at 0°, 30°, 45°, 60°, 90° without a calculator.",
+  "7.3 Double-angle formulae": "sin2A = 2sinAcosA; cos2A has three forms; tan2A = 2tanA/(1-tan²A). Choose the form of cos2A that matches the other trig functions already present.",
+  "7.4 Solving trigonometric equations": "Use double-angle or addition formulae to reduce equations before solving. Always replace double angles first and be systematic to avoid missing solutions.",
+  "7.5 Simplifying a cos x ± b sin x": "Write a cos x + b sin x as R cos(x - α) where R = √(a²+b²) and tanα = b/a. Getting α in the wrong quadrant is a frequent error.",
+  "7.6 Proving trigonometric identities": "Manipulate one side using known identities until it matches the other — never work on both sides simultaneously. Always start from one side and end at the other.",
+  "7.7 Modelling with trig functions": "Sinusoidal functions model oscillating quantities; correctly identify amplitude, period, and phase shift from the context. The period is the time for one complete cycle; b in a sin(bx) equals 2π/period.",
+  "8.1 Parametric equations": "Parametric equations define x and y separately in terms of parameter t. To find the Cartesian equation, eliminate t — use a trig identity if sin and cos are involved.",
+  "8.2 Using trigonometric identities": "Use sin²t + cos²t = 1 (or related identities) to eliminate t when x and y involve sin t and cos t. Identify which identity applies before attempting elimination.",
+  "8.3 Curve sketching": "Calculate (x, y) for key values of t and note the direction as t increases. Always state the domain and range consistent with the given parameter interval.",
+  "8.4 Points of intersection": "Substitute the line equation into parametric expressions and solve for t. Two different values of t can give the same point on a self-intersecting curve.",
+  "8.5 Modelling with parametric equations": "Time as parameter naturally gives position at each moment. Interpret the parameter range physically and check constraints (e.g. y = 0 when a projectile hits the ground).",
+  "9.1 Differentiating sin x and cos x": "d/dx(sin x) = cos x and d/dx(cos x) = -sin x — only valid in radians. Forgetting the minus sign for cos x, or working in degrees, are the most common errors.",
+  "9.2 Differentiating exponentials and logarithms": "d/dx(eˣ) = eˣ, d/dx(ln x) = 1/x, d/dx(aˣ) = aˣ ln a. Students often forget the ln a factor when differentiating aˣ.",
+  "9.3 The chain rule": "dy/dx = dy/du × du/dx — differentiate the outer function then multiply by the derivative of the inner. Forgetting to multiply by the inner derivative is the most common mistake.",
+  "9.4 The product rule": "For y = uv: dy/dx = u dv/dx + v du/dx. Students confuse this with the quotient rule or treat one factor as constant.",
+  "9.5 The quotient rule": "For y = u/v: dy/dx = (v du/dx - u dv/dx)/v². The order in the numerator matters — v × u' minus u × v'.",
+  "9.6 Differentiating trigonometric functions": "d/dx(tan x) = sec²x, d/dx(sec x) = sec x tan x, d/dx(cosec x) = -cosec x cot x, d/dx(cot x) = -cosec²x. Apply the chain rule carefully when the argument is a function of x.",
+  "9.7 Parametric differentiation": "dy/dx = (dy/dt) ÷ (dx/dt). Students sometimes invert this fraction, giving dx/dy instead.",
+  "9.8 Implicit differentiation": "Differentiate both sides with respect to x, applying the chain rule to give dy/dx wherever y appears, then rearrange. Collect all dy/dx terms on one side before dividing.",
+  "9.9 Using second derivatives": "d²y/dx² > 0 means minimum, < 0 means maximum, = 0 means inconclusive. For parametric curves, d²y/dx² = [d/dt(dy/dx)] ÷ (dx/dt).",
+  "9.10 Rates of change": "Use the chain rule to connect rates: dV/dt = dV/dr × dr/dt. Identify all given and required rates and ensure units are consistent.",
+  "10.1 Locating roots": "A sign change in f(x) over [a,b] with f continuous implies a root in that interval. Always state the continuity assumption and note a sign change is necessary but not always sufficient.",
+  "10.2 Iteration": "xₙ₊₁ = g(xₙ) converges if |g'(x)| < 1 near the root. If the sequence diverges, try a different rearrangement.",
+  "10.3 The Newton-Raphson method": "xₙ₊₁ = xₙ - f(xₙ)/f'(xₙ) converges rapidly. The method fails if x₀ is near a stationary point where f'(xₙ) ≈ 0.",
+  "10.4 Applications to modelling": "Numerical methods give approximate solutions verified by a sign change or decimal search. Always show the verification step to confirm accuracy.",
+  "11.1 Integrating standard functions": "∫eˣ dx = eˣ + c, ∫1/x dx = ln|x| + c, ∫sin x dx = -cos x + c, ∫cos x dx = sin x + c. Always include the absolute value in ln|x|.",
+  "11.2 Integrating f(ax+b)": "Integrate f as normal then divide by the coefficient a. Students often forget to divide by a.",
+  "11.3 Using trigonometric identities": "Use double-angle identities to rewrite powers of sin and cos before integrating. Both cos²x and sin²x need the double-angle form.",
+  "11.4 Reverse chain rule": "Recognise f'(x)/f(x) → ln|f(x)| and kf'(x)[f(x)]ⁿ → [f(x)]ⁿ⁺¹. Spot the structure by checking whether the numerator is (close to) the derivative of the denominator.",
+  "11.5 Integration by substitution": "Substitute u = g(x) and replace both the integrand and dx. For definite integrals, change the limits to u-values or substitute back before evaluating.",
+  "11.6 Integration by parts": "∫u dv = uv - ∫v du; choose u using LIATE (Log, Inverse trig, Algebraic, Trig, Exponential). Sometimes the original integral reappears and can be moved to the other side.",
+  "11.7 Partial fractions": "Decompose then integrate each term using ∫1/(ax+b)dx = (1/a)ln|ax+b| + c. Apply partial fractions before integrating, not after.",
+  "11.8 Finding areas": "Split the integral at x-intercepts where the curve crosses the axis and add the absolute values of each part. Sketch first to identify where the curve is positive and negative.",
+  "11.9 The trapezium rule": "h/2[y₀ + 2(y₁+...+yₙ₋₁) + yₙ] approximates the integral. The first and last ordinates appear once; all others are doubled.",
+  "11.10 Solving differential equations": "Separate variables, then integrate both sides — don't forget the constant of integration. Apply boundary conditions to find the constant.",
+  "11.11 Modelling with differential equations": "Translate a rate-of-change statement into a differential equation, solve, and apply the initial condition. Check the physical sense of the solution.",
+  "12.1 3D coordinates": "Distance between points is √[(x₂-x₁)²+(y₂-y₁)²+(z₂-z₁)²]. Always include all three coordinate differences, not just two.",
+  "12.2 Vectors in 3D": "Dot product a·b = |a||b|cosθ gives the angle between vectors. Divide by both magnitudes — forgetting either one is a common error.",
+  "12.3 Solving geometric problems": "Express positions as position vectors; use ratios for midpoints, dividing points, and intersections. Show all working and justify conclusions (parallel, perpendicular, collinear).",
+  "12.4 Application to mechanics": "Handle equations of motion component-by-component. Always resolve into components before applying Newton's second law."
+};
+
+// ─── PHYSICS SUMMARIES ────────────────────────────────────────
+
+const PHYSICS_SUMMARIES = {
+  "B1 Components of a vector": "Any vector can be resolved into perpendicular components using trigonometry: the horizontal component is F cosθ and the vertical component is F sinθ, where θ is measured from the horizontal. A common error is using sinθ for the horizontal component — always draw a diagram and identify the angle carefully.",
+  "B2 Adding vectors": "Vectors are added by resolving each into components, summing the components separately, then recombining using Pythagoras and trigonometry to find the resultant magnitude and direction. Students often add magnitudes directly without resolving, which only works when vectors are parallel.",
+  "Moments and equilibrium": "The moment of a force about a point is force × perpendicular distance; for equilibrium, the sum of clockwise moments equals the sum of anticlockwise moments, and the sum of all forces is zero. Students often forget to check both conditions for equilibrium — force balance and moment balance are both required.",
+  "B3 1D constant acceleration": "The SUVAT equations (v = u + at, s = ut + ½at², v² = u² + 2as, s = ½(u+v)t) apply when acceleration is constant. Always identify which variable is unknown before choosing the correct equation, and take care with sign conventions for direction.",
+  "B4 Trajectories": "Projectile motion is analysed by treating horizontal (constant velocity) and vertical (constant acceleration g) components independently. Students often incorrectly apply acceleration to the horizontal component — horizontal acceleration is zero for a projectile in free flight.",
+  "B8 Work, energy and power": "Work done W = Fs cosθ; kinetic energy KE = ½mv²; gravitational PE = mgh; power P = W/t = Fv. Students frequently forget the cosθ factor when force and displacement are not parallel.",
+  "F1 Force, momentum and impulse": "Newton's second law states F = ma = Δ(mv)/Δt; impulse = FΔt = change in momentum. When mass is constant F = ma is equivalent, but always use the impulse-momentum form when mass changes.",
+  "F2 Momentum conservation": "In a closed system (no external forces), total momentum before a collision equals total momentum after. Always define a positive direction, apply signs consistently, and distinguish between elastic (KE conserved) and inelastic collisions.",
+  "RP3 Determination of g by freefall": "A steel ball is dropped through a measured distance and the fall time recorded electronically; g is calculated from s = ½gt². The main source of error is reaction time if a manual timer is used — an electronic light gate eliminates this.",
+  "A1 Using and rearranging equations": "Physical equations are rearranged algebraically to make any variable the subject; perform the same operation to both sides and check units throughout. Students often make errors when a variable appears on both sides or inside a fraction — work step by step.",
+  "A2 Derived and base SI units": "All SI units are derived from seven base units (kg, m, s, A, K, mol, cd); checking units of an equation confirms dimensional consistency. An equation that is dimensionally inconsistent is definitely wrong, though dimensional consistency alone does not guarantee correctness.",
+  "A3 Standard form and prefixes": "Standard form expresses numbers as a × 10ⁿ where 1 ≤ a < 10; SI prefixes (pico, nano, micro, milli, kilo, mega, giga, tera) represent powers of ten. Convert all quantities to base SI units before substituting into equations.",
+  "A4 Converting units": "Unit conversion is done by multiplying by a conversion factor equal to 1 (e.g. 1 km = 1000 m, so 1 = 1000 m / 1 km). Always carry units through the calculation and cancel them explicitly to avoid errors.",
+  "A5 Gradients and intercepts of graphs": "The gradient of a straight-line graph equals Δy/Δx; use two widely-spaced points on the line (not data points) to calculate it accurately. Students often read off coordinates of data points rather than points on the best-fit line.",
+  "A6 Equations of graphs": "A straight-line graph has equation y = mx + c; rearranging a physical equation into this form identifies what to plot on each axis to give a straight line. Match the equation to y = mx + c carefully — the gradient and intercept must correspond to specific physical quantities.",
+  "A7 Area under the line on a graph": "The area under a graph equals the product of the y-axis quantity and the x-axis quantity; count squares carefully or use the trapezium rule for curved graphs. Always include units for the area — it is the product of the units on each axis.",
+  "A8 More area under the line on a graph": "For velocity-time graphs the area gives displacement; for force-time graphs the area gives impulse. When the graph dips below the axis, that area represents a negative contribution and must be subtracted.",
+  "A9 Factor and percentage changes": "A factor of n change means the quantity is multiplied by n; a percentage change is (change/original) × 100%. For quantities that depend on a variable raised to a power, a percentage change in the variable produces a different percentage change in the quantity.",
+  "A10 Proportionality": "If y ∝ xⁿ, a graph of y against xⁿ gives a straight line through the origin. Students often confuse direct proportion (straight line through the origin) with a linear relationship (straight line not necessarily through the origin).",
+  "E1 Absolute uncertainties": "The absolute uncertainty of a measurement gives the range within which the true value is expected to lie, written as x ± Δx. For a repeated measurement, the uncertainty is typically half the range of values.",
+  "E2 Relative uncertainties": "Relative (fractional) uncertainty = Δx/x; percentage uncertainty = (Δx/x) × 100%. A small absolute uncertainty on a small measurement can give a large percentage uncertainty — always calculate both.",
+  "E3 Propagating uncertainties": "When adding or subtracting quantities, add absolute uncertainties; when multiplying, dividing, or raising to a power, add percentage uncertainties (and multiply by the power for powers). Students often add absolute uncertainties when they should add percentage uncertainties for products.",
+  "E4 Accuracy and percentage difference": "Accuracy refers to how close a result is to the true value; percentage difference = |experimental - accepted| / accepted × 100%. A small percentage difference indicates good accuracy, but a systematic error can give consistently inaccurate results even with good precision.",
+  "B7 Springs": "Hooke's law states F = kx where k is the spring constant; this holds up to the elastic limit, beyond which the spring deforms permanently. Students often forget to check whether the elastic limit has been exceeded before applying Hooke's law.",
+  "B6 Stress, strain and Young's modulus": "Stress = F/A (Pa), strain = ΔL/L (dimensionless), Young's modulus E = stress/strain. Use the cross-sectional area of the wire, not its length, in the stress calculation — these are frequently confused.",
+  "B9 Energy, springs and materials": "Elastic potential energy stored in a spring is E = ½kx² = ½Fx; the area under a force-extension graph gives the energy stored. This formula only applies within the elastic limit — beyond it the energy stored is the area under the actual (non-linear) curve.",
+  "RP4 Determination of the Young modulus": "A long, thin wire is loaded with increasing masses; stress and strain are calculated from force, cross-sectional area, original length, and extension. The main sources of error are in measuring the small extension (use a vernier scale or travelling microscope) and in measuring the wire diameter (use a micrometer at several points).",
+  "D1 Amplitude and intensity": "The intensity of a wave is proportional to the square of its amplitude: I ∝ A². For a point source, intensity follows an inverse square law: I ∝ 1/r². Students frequently forget the squared relationship and assume I ∝ A.",
+  "D2 Polarisation": "Transverse waves can be polarised so that oscillations occur in only one plane; longitudinal waves (e.g. sound) cannot be polarised. Polarisation is demonstrated by passing light through two Polaroid filters — maximum absorption occurs when the filters are perpendicular.",
+  "D3 Path difference": "Path difference is the extra distance one wave travels compared to another; constructive interference occurs when path difference = nλ, destructive when path difference = (n+½)λ. Express path difference in terms of wavelength before deciding whether interference is constructive or destructive.",
+  "D4 Interference": "Two coherent sources produce a stable interference pattern — bright fringes (constructive) where path difference is a whole number of wavelengths, dark fringes (destructive) where it is a half-integer. Sources must be coherent (same frequency, constant phase difference) — a single source split in two ensures this.",
+  "D5 Standing waves": "Standing waves form when two identical progressive waves travel in opposite directions and superpose; nodes are points of zero displacement, antinodes are points of maximum displacement. The distance between adjacent nodes (or antinodes) is λ/2, not λ.",
+  "D8 Refraction and total internal reflection": "Refraction obeys Snell's law: n₁sinθ₁ = n₂sinθ₂; total internal reflection occurs when the angle of incidence exceeds the critical angle sinC = n₂/n₁ (with n₁ > n₂). Students sometimes apply Snell's law with the angles on the wrong sides of the normal.",
+  "RP Investigation into variation of frequency with stationary waves": "A stretched string or tube is resonated at different harmonics; frequency is measured and plotted against harmonic number to find the fundamental. Ensure the string is taut and the vibration generator is not touching the string at a node.",
+  "RP Investigation of the effects of interference": "Young's double-slit experiment measures fringe spacing w = λD/d, where D is the slit-to-screen distance and d is the slit separation. Use a laser for coherent light and measure across many fringes to reduce uncertainty in w.",
+  "C1 Combinations of resistors and resistivity": "Resistors in series: R_total = R₁ + R₂; in parallel: 1/R_total = 1/R₁ + 1/R₂; resistivity ρ = RA/L. Students often invert the parallel formula — remember it is the reciprocals that add, not the resistances.",
+  "C2 Charge carriers": "Current I = nqvA where n is carrier density, q is charge, v is drift velocity, and A is cross-sectional area. Increasing the temperature of a metal increases resistance because more frequent collisions reduce drift velocity, even though n barely changes.",
+  "C3 More charge carriers": "In semiconductors, n increases with temperature (more electrons promoted across the band gap), so resistance decreases — opposite to metals. This is why thermistors (NTC type) decrease in resistance as temperature rises.",
+  "C4 Kirchhoff's Laws": "KCL: the sum of currents into a node equals the sum leaving; KVL: the sum of EMFs around a loop equals the sum of potential drops. Apply KVL with a consistent direction around each loop and be careful with signs when traversing a resistor against the current direction.",
+  "C5 Potential dividers": "A potential divider uses two resistors to provide a fraction of the supply voltage: V_out = V_in × R₂/(R₁+R₂). The output voltage depends on the ratio of resistances, not their individual values — changing one resistor changes the ratio and therefore the output.",
+  "C6 Internal resistance": "A real cell has EMF ε and internal resistance r; terminal voltage V = ε - Ir. The terminal voltage falls as current increases — a large current drawn from a battery with significant internal resistance gives a noticeably lower terminal voltage.",
+  "RP5 Determination of the resistivity of a wire": "Measure resistance R of a wire for various lengths L and plot R vs L; gradient = ρ/A, where A is the cross-sectional area from micrometer measurements of diameter. Measure diameter at several points along the wire and average, as wires are not perfectly uniform.",
+  "RP6 Investigation of EMF and internal resistance": "Plot terminal voltage V against current I; the y-intercept gives EMF ε and the gradient gives internal resistance r. Use a rheostat to vary the current across a wide range — a narrow range makes the gradient and intercept harder to determine accurately.",
+  "D6 Photoelectric effect": "When light of frequency above the threshold frequency strikes a metal, electrons are emitted; Einstein's equation is hf = φ + ½mv²_max where φ is the work function. Increasing the intensity of light below the threshold frequency never causes emission — it is the frequency, not the intensity, that determines whether emission occurs.",
+  "D7 Quantum calculations": "Photon energy E = hf = hc/λ; stopping potential eV_s = ½mv²_max. Convert all wavelengths to metres and frequencies to Hz before substituting — a common error is using nm or eV without converting.",
+  "D9 Atomic spectra": "Electrons in atoms occupy discrete energy levels; emission spectra arise when electrons drop to lower levels and release photons of energy ΔE = hf. Absorption spectra show dark lines at the same frequencies because photons of exactly the right energy are absorbed — the two spectra are complementary.",
+  "J1 Nuclear decay equations": "In nuclear decay, both mass number A and atomic number Z are conserved; α decay reduces A by 4 and Z by 2, β⁻ decay increases Z by 1, β⁺ decay decreases Z by 1. Always check that A and Z balance on both sides of the equation.",
+  "F3 Units of rotary motion": "Angular displacement is measured in radians; angular velocity ω = Δθ/Δt (rad/s); linear speed v = rω. Students often confuse angular velocity ω with frequency f — they are related by ω = 2πf.",
+  "F4 Centripetal acceleration": "An object moving in a circle has centripetal acceleration a = v²/r = ω²r directed towards the centre; the centripetal force is F = mv²/r = mω²r. This force is not an additional force — it is the resultant of the real forces acting (tension, gravity, normal reaction, etc.) that provides the centripetal acceleration.",
+  "G1 Kelvin scale of temperature": "Absolute (Kelvin) temperature T = θ(°C) + 273; absolute zero (0 K) is the temperature at which a gas would have zero volume and zero kinetic energy. Always convert Celsius to Kelvin before using gas law equations — forgetting this is a very common error.",
+  "G2 Gas laws": "Boyle's law: pV = constant (at constant T); Charles's law: V/T = constant (at constant p); combined: pV/T = constant. Always use absolute temperature in Kelvin — using Celsius gives completely wrong answers.",
+  "G3 Heat capacity": "Energy needed to change temperature: Q = mcΔT where m is mass and c is specific heat capacity. Use the mass of the substance being heated, not the heater — and account for heat losses to the surroundings when interpreting experimental results.",
+  "G4 Latent heat and heat capacity": "Latent heat is the energy needed to change state at constant temperature: Q = mL. During a change of state, temperature does not change even though energy is being supplied — students sometimes expect to see a temperature rise during melting or boiling.",
+  "RP8 Investigating gas laws": "Pressure and volume (or temperature) of a fixed mass of gas are measured while the other variable is controlled; plotting p vs 1/V should give a straight line through the origin. Ensure the gas has reached thermal equilibrium before recording readings — temperature fluctuations cause scatter.",
+  "F7 Oscillations": "In simple harmonic motion, acceleration a = -ω²x; displacement, velocity, and acceleration all vary sinusoidally; maximum speed v_max = ωA at x = 0. The negative sign in a = -ω²x is essential — it shows acceleration always acts towards the equilibrium position, opposing displacement.",
+  "RP7 Investigating SHM": "A mass-spring or pendulum system is timed over multiple oscillations to find the period accurately; T is compared to theoretical values (T = 2π√(m/k) for a spring). Timing over 10-20 oscillations and dividing reduces the percentage uncertainty in T significantly.",
+  "F5 Newtonian gravity": "Newton's law of gravitation: F = Gm₁m₂/r² where r is the distance between centres of mass. The force is always attractive and follows an inverse square law — doubling the separation quarters the force.",
+  "F6 Gravity and orbits": "For a circular orbit, gravitational force provides centripetal force: Gm₁m₂/r² = mv²/r, giving orbital speed and period. Kepler's third law T² ∝ r³ follows directly from this — T² vs r³ should give a straight line through the origin for moons of the same planet.",
+  "H1 Uniform electric fields": "In a uniform field between parallel plates, E = V/d; force on a charge F = qE; field lines are parallel and equally spaced. The field is uniform only far from the edges of the plates — edge effects create a non-uniform field near the boundaries.",
+  "H2 Radial electric fields": "For a point charge, E = kQ/r² = Q/(4πε₀r²) and V = kQ/r; field and potential both follow inverse laws but E ∝ 1/r² and V ∝ 1/r. Students confuse the inverse square law for field with the inverse law for potential.",
+  "H3 Speed of electron in electric field": "An electron accelerated through potential difference V gains kinetic energy eV = ½mv²; rearranging gives v = √(2eV/m). Always use the charge of one electron (1.6×10⁻¹⁹ C) and its mass (9.11×10⁻³¹ kg).",
+  "H9 Energies and potentials of charges in electric fields": "Electric potential energy U = qV = kQq/r; the work done moving a charge between two points equals the charge times the potential difference. Potential energy is a scalar — signs matter, and a positive charge moving to lower potential loses potential energy.",
+  "H4 Force on a conductor in a magnetic field": "The force on a current-carrying conductor is F = BIL sinθ where θ is the angle between current and field. Use Fleming's left-hand rule to find the direction — thumb is force, index finger is field, middle finger is conventional current.",
+  "H5 Force on a particle in a magnetic field": "The force on a moving charge is F = Bqv sinθ, always perpendicular to velocity, so it does no work and changes direction but not speed. A magnetic field alone cannot change the kinetic energy of a charged particle.",
+  "H6 Circular paths of particles in magnetic fields": "A charged particle moving perpendicular to a uniform magnetic field follows a circular path; Bqv = mv²/r gives radius r = mv/(Bq). A faster particle or lighter particle curves less (larger radius); a stronger field or larger charge curves more.",
+  "H7 Magnetic flux and Faraday's Law": "Magnetic flux Φ = BA cosθ; Faraday's law states the induced EMF ε = -dΦ/dt (Lenz's law provides the minus sign). The induced EMF opposes the change causing it — this is Lenz's law, and it means you must do work to move a conductor in a field.",
+  "H8 Transformers": "For an ideal transformer: V_s/V_p = N_s/N_p and V_pI_p = V_sI_s (power conserved). Real transformers have losses from resistance heating and eddy currents — laminating the core reduces eddy current losses.",
+  "RP10 Investigating how the magnetic force on a wire varies": "A current-carrying wire on a balance measures the magnetic force for varying current and field; F should be proportional to both I and B. Keep the length of wire in the field constant and use a sensitive balance — the forces are typically small.",
+  "RP11 Investigating induced effects using a search coil and oscilloscope": "A search coil connected to an oscilloscope measures the induced EMF as a magnet is moved; the peak EMF is proportional to the rate of change of flux. Move the magnet at constant speed and vary its speed or the number of turns to investigate Faraday's law quantitatively.",
+  "I1 Charge and energy with capacitors": "Charge stored Q = CV; energy stored E = ½CV² = ½QV = Q²/(2C). Students often forget the factor of ½ — the energy is not QV because voltage builds up from zero as the capacitor charges.",
+  "I2 Capacitor networks": "Capacitors in parallel: C_total = C₁ + C₂; in series: 1/C_total = 1/C₁ + 1/C₂. Capacitors combine the opposite way to resistors — parallel capacitors add directly, series capacitors add as reciprocals.",
+  "I3 Discharge of a capacitor": "During discharge, Q = Q₀e^(-t/RC) where RC is the time constant (time to fall to 1/e ≈ 37% of initial value). The time constant τ = RC determines how quickly the capacitor discharges — a large resistance or large capacitance gives a slow discharge.",
+  "RP9 Investigating charge and discharge of capacitors": "Record voltage across a capacitor during discharge at regular time intervals; plot ln(V) vs t — a straight line confirms exponential decay with gradient -1/RC. Ensure the capacitor is fully charged before starting and record readings quickly at first when voltage changes fastest.",
+  "J2 Activity, half life and decay": "Activity A = λN where λ is the decay constant and N is the number of undecayed nuclei; half-life T½ = ln2/λ. Activity and number of nuclei both halve every half-life — the decay constant λ is fixed for a given nuclide and independent of external conditions.",
+  "J3 Nuclear decay with time": "N = N₀e^(-λt) and A = A₀e^(-λt) describe exponential decay. Plotting ln(A) vs t gives a straight line of gradient -λ — use this to find the decay constant and hence half-life experimentally.",
+  "J4 Energy in nuclear reactions and binding energy": "Mass defect Δm (the difference between constituent masses and nuclear mass) converts to binding energy via E = Δmc². A higher binding energy per nucleon means a more stable nucleus — iron-56 has the highest binding energy per nucleon.",
+  "RP12 Investigation of the inverse square law for gamma radiation": "Count rate from a gamma source is measured at various distances and corrected for background; plotting count rate vs 1/r² should give a straight line through the origin. Subtract the background count rate before plotting — failing to do so gives a graph that does not pass through the origin.",
+  "Astrophysics (see scheme of work)": "Astrophysics covers topics including stellar classification, the Hertzsprung-Russell diagram, cosmology, and the Big Bang; refer to your scheme of work and specification for the full content. Key pitfalls include confusing apparent and absolute magnitude, and misapplying Hubble's law without converting units correctly."
+};
+
+// ─── STATE ───────────────────────────────────────────────────
+
+let currentSubject = null;
+let selectedConf = '';
+let editingLesson = null;
+let currentFilter = 'all';
+
+function getSyllabus() { return currentSubject === 'maths' ? MATHS_SYLLABUS : PHYSICS_SYLLABUS; }
+function getSummaries() { return currentSubject === 'maths' ? MATHS_SUMMARIES : PHYSICS_SUMMARIES; }
+function getStorageKey() { return currentSubject === 'maths' ? 'logs_maths_v1' : 'logs_physics_v1'; }
+function getLogs() { return JSON.parse(localStorage.getItem(getStorageKey()) || '[]'); }
+function saveLogs(logs) { localStorage.setItem(getStorageKey(), JSON.stringify(logs)); }
+
+// ─── NAVIGATION ──────────────────────────────────────────────
+
+function openSubject(subject) {
+  currentSubject = subject;
+  const app = document.getElementById('app');
+  const start = document.getElementById('start-screen');
+  start.style.display = 'none';
+  app.classList.add('visible');
+  app.className = 'visible accent-' + subject;
+  document.getElementById('subject-badge').textContent = subject === 'maths' ? 'Maths' : 'Physics';
+
+  // reset panels
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-log').classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn')[0].classList.add('active');
+  selectedConf = '';
+  currentFilter = 'all';
+
+  // populate chapter select
+  const chapterSel = document.getElementById('sel-chapter');
+  chapterSel.innerHTML = '<option value="">Select topic...</option>';
+  Object.keys(getSyllabus()).forEach(ch => {
+    const o = document.createElement('option');
+    o.value = ch; o.textContent = ch;
+    chapterSel.appendChild(o);
+  });
+  document.getElementById('sel-lesson').innerHTML = '<option value="">Select lesson...</option>';
+  document.getElementById('log-note').value = '';
+  document.querySelectorAll('.conf-opt').forEach(e => e.className = 'conf-opt');
+}
+
+function goBack() {
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('start-screen').style.display = 'flex';
+  // reset display
+  setTimeout(() => { document.getElementById('app').style.display = ''; }, 10);
+  currentSubject = null;
+}
+
+function updateLessons() {
+  const ch = document.getElementById('sel-chapter').value;
+  const lessonSel = document.getElementById('sel-lesson');
+  lessonSel.innerHTML = '<option value="">Select lesson...</option>';
+  if (!ch) return;
+  getSyllabus()[ch].forEach(l => {
+    const o = document.createElement('option');
+    o.value = l; o.textContent = l;
+    lessonSel.appendChild(o);
+  });
+}
+
+function setConf(level, el) {
+  selectedConf = level;
+  document.querySelectorAll('.conf-opt').forEach(e => e.className = 'conf-opt');
+  el.classList.add('sel-' + level);
+}
+
+function switchPanel(name, e) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  e.target.classList.add('active');
+  if (name === 'review') renderReview();
+}
+
+// ─── LOGGING ─────────────────────────────────────────────────
+
+function submitLog() {
+  const chapter = document.getElementById('sel-chapter').value;
+  const lesson = document.getElementById('sel-lesson').value;
+  const note = document.getElementById('log-note').value.trim();
+  if (!chapter || !lesson || !note || !selectedConf) {
+    alert('Please fill in all fields and select a confidence level.');
+    return;
+  }
+  const logs = getLogs();
+  const entry = {
+    id: Date.now(), chapter, lesson, note, confidence: selectedConf,
+    date: new Date().toLocaleDateString('en-GB', {day:'numeric', month:'short'}),
+    hours: 0, flagged: false, customSummary: null
+  };
+  logs.unshift(entry);
+  saveLogs(logs);
+
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+
+  document.getElementById('log-note').value = '';
+  document.getElementById('sel-chapter').value = '';
+  document.getElementById('sel-lesson').innerHTML = '<option value="">Select lesson...</option>';
+  document.querySelectorAll('.conf-opt').forEach(e => e.className = 'conf-opt');
+  selectedConf = '';
+}
+
+// ─── REVIEW ──────────────────────────────────────────────────
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderReview();
+}
+
+function renderReview() {
+  const list = document.getElementById('topic-list');
+  const empty = document.getElementById('empty-review');
+  const logs = getLogs();
+  const summaries = getSummaries();
+  const byLesson = {};
+
+  logs.forEach(l => {
+    if (!byLesson[l.lesson]) byLesson[l.lesson] = { lesson: l.lesson, chapter: l.chapter, entries: [], hours: 0, flagged: false, id: l.id, customSummary: null };
+    byLesson[l.lesson].entries.push(l);
+    if (l.customSummary) byLesson[l.lesson].customSummary = l.customSummary;
+    byLesson[l.lesson].hours = l.hours || 0;
+    byLesson[l.lesson].flagged = l.flagged || false;
+  });
+
+  const confOrder = { red: 0, amber: 1, blue: 2, green: 3 };
+  let topics = Object.values(byLesson);
+  topics.sort((a, b) => confOrder[a.entries[0].confidence] - confOrder[b.entries[0].confidence]);
+  if (currentFilter === 'red') topics = topics.filter(t => t.entries[0].confidence === 'red');
+  if (currentFilter === 'revise') topics = topics.filter(t => t.flagged);
+
+  list.innerHTML = '';
+  if (topics.length === 0) { empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  const isRP = name => name.startsWith('RP');
+
+  topics.forEach(t => {
+    const conf = t.entries[0].confidence;
+    const hoursEntry = getLogs().find(l => l.lesson === t.lesson);
+    const summary = t.customSummary || summaries[t.lesson] || 'No summary available.';
+    const card = document.createElement('div');
+    card.className = 'topic-card';
+    const lk = t.lesson.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+    const rpTag = isRP(t.lesson) ? '<span class="rp-pill">RP</span>' : '';
+
+    card.innerHTML = `
+      <div class="card-header" onclick="toggleCard(this.closest('.topic-card'))">
+        <div class="conf-dot dot-${conf}"></div>
+        <div style="flex:1;min-width:0;">
+          <div class="card-name">${t.lesson}${rpTag}</div>
+          <div class="card-sub">${t.chapter}</div>
+        </div>
+        <div class="card-right"><span class="chevron">▾</span></div>
+      </div>
+      <div class="card-body">
+        <div class="card-actions">
+          <span class="revise-pill${t.flagged?' flagged':''}" onclick="toggleFlag('${lk}')">${t.flagged?'✓ Flagged':'Flag for revision'}</span>
+          <div class="hours-ctrl">
+            <button class="hours-btn" onclick="changeHours('${lk}',-1)">−</button>
+            <span>${hoursEntry?hoursEntry.hours:0}h revised</span>
+            <button class="hours-btn" onclick="changeHours('${lk}',1)">+</button>
+          </div>
+        </div>
+        <div class="summary-box">
+          <p class="summary-label">Skill summary</p>
+          <p class="summary-text">${summary}</p>
+          <span class="edit-link" onclick="openEdit('${lk}')">Edit summary</span>
+        </div>
+        <p class="logs-label">Your notes</p>
+        ${t.entries.map(e=>`<div class="log-entry"><span class="log-date">${e.date}</span><span class="log-note">${e.note}</span></div>`).join('')}
+      </div>`;
+    list.appendChild(card);
+  });
+}
+
+function toggleCard(card) { card.classList.toggle('expanded'); }
+
+function toggleFlag(lesson) {
+  const logs = getLogs();
+  logs.forEach(l => { if(l.lesson===lesson) l.flagged=!l.flagged; });
+  saveLogs(logs); renderReview();
+}
+
+function changeHours(lesson, delta) {
+  const logs = getLogs();
+  logs.forEach(l => { if(l.lesson===lesson) l.hours=Math.max(0,(l.hours||0)+delta); });
+  saveLogs(logs); renderReview();
+}
+
+function openEdit(lesson) {
+  editingLesson = lesson;
+  const logs = getLogs();
+  const entry = logs.find(l => l.lesson === lesson);
+  const current = (entry && entry.customSummary) ? entry.customSummary : (getSummaries()[lesson] || '');
+  document.getElementById('modal-textarea').value = current;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModalDirect();
+}
+function closeModalDirect() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  editingLesson = null;
+}
+function saveModal() {
+  const newText = document.getElementById('modal-textarea').value.trim();
+  if (newText && editingLesson) {
+    const logs = getLogs();
+    logs.forEach(l => { if(l.lesson===editingLesson) l.customSummary=newText; });
+    saveLogs(logs); renderReview();
+  }
+  closeModalDirect();
+}
+
+// ─── REVISION SCREEN ─────────────────────────────────────────
+
+function openRevision() {
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('revision-screen').classList.add('visible');
+  document.getElementById('hide-confident').checked = false;
+  renderRevision();
+}
+
+function closeRevision() {
+  document.getElementById('revision-screen').classList.remove('visible');
+  document.getElementById('start-screen').style.display = 'flex';
+}
+
+function renderRevision() {
+  const list = document.getElementById('rev-list');
+  const empty = document.getElementById('rev-empty');
+  const hideConfident = document.getElementById('hide-confident').checked;
+  const confOrder = { red: 0, amber: 1, blue: 2, green: 3 };
+
+  // Pull from both subjects
+  const mathsLogs = JSON.parse(localStorage.getItem('logs_maths_v1') || '[]');
+  const physicsLogs = JSON.parse(localStorage.getItem('logs_physics_v1') || '[]');
+
+  function buildTopics(logs, subjectKey) {
+    const byLesson = {};
+    logs.forEach(l => {
+      if (!byLesson[l.lesson]) byLesson[l.lesson] = {
+        lesson: l.lesson, chapter: l.chapter, entries: [],
+        hours: 0, flagged: false, id: l.id, customSummary: null,
+        subject: subjectKey
+      };
+      byLesson[l.lesson].entries.push(l);
+      if (l.customSummary) byLesson[l.lesson].customSummary = l.customSummary;
+      byLesson[l.lesson].hours = l.hours || 0;
+      byLesson[l.lesson].flagged = l.flagged || false;
+    });
+    return Object.values(byLesson);
+  }
+
+  let topics = [
+    ...buildTopics(mathsLogs, 'maths'),
+    ...buildTopics(physicsLogs, 'physics')
+  ];
+
+  // Sort: flagged first within tier, then by confidence tier
+  topics.sort((a, b) => {
+    const ca = confOrder[a.entries[0].confidence];
+    const cb = confOrder[b.entries[0].confidence];
+    if (ca !== cb) return ca - cb;
+    if (a.flagged && !b.flagged) return -1;
+    if (!a.flagged && b.flagged) return 1;
+    return 0;
+  });
+
+  if (hideConfident) topics = topics.filter(t => t.entries[0].confidence !== 'green');
+
+  list.innerHTML = '';
+  if (topics.length === 0) { empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  const isRP = name => name.startsWith('RP');
+  const allSummaries = { ...MATHS_SUMMARIES, ...PHYSICS_SUMMARIES };
+
+  topics.forEach(t => {
+    const conf = t.entries[0].confidence;
+    const summary = t.customSummary || allSummaries[t.lesson] || 'No summary available.';
+    const card = document.createElement('div');
+    card.className = 'topic-card';
+    const lk = t.lesson.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+    const rpTag = isRP(t.lesson) ? '<span class="rp-pill">RP</span>' : '';
+    const subjTag = t.subject === 'maths'
+      ? '<span class="subj-pill-m">Maths</span>'
+      : '<span class="subj-pill-p">Physics</span>';
+
+    card.innerHTML = `
+      <div class="card-header" onclick="toggleCard(this.closest('.topic-card'))">
+        <div class="conf-dot dot-${conf}"></div>
+        <div style="flex:1;min-width:0;">
+          <div class="card-name">${t.lesson}${rpTag}${subjTag}</div>
+          <div class="card-sub">${t.chapter}</div>
+        </div>
+        <div class="card-right"><span class="chevron">▾</span></div>
+      </div>
+      <div class="card-body">
+        <div class="card-actions">
+          <span class="revise-pill${t.flagged?' flagged':''}" onclick="revToggleFlag('${lk}','${t.subject}')">${t.flagged?'✓ Flagged':'Flag for revision'}</span>
+          <div class="hours-ctrl">
+            <button class="hours-btn" onclick="revChangeHours('${lk}','${t.subject}',-1)">−</button>
+            <span>${t.hours}h revised</span>
+            <button class="hours-btn" onclick="revChangeHours('${lk}','${t.subject}',1)">+</button>
+          </div>
+        </div>
+        <div class="summary-box" style="background:rgba(168,85,247,0.09);border:0.5px solid rgba(168,85,247,0.22);">
+          <p class="summary-label" style="color:rgba(216,180,254,0.65);">Skill summary</p>
+          <p class="summary-text">${summary}</p>
+        </div>
+        <p class="logs-label">Your notes</p>
+        ${t.entries.map(e=>`<div class="log-entry"><span class="log-date">${e.date}</span><span class="log-note">${e.note}</span></div>`).join('')}
+      </div>`;
+    list.appendChild(card);
+  });
+}
+
+function revToggleFlag(lesson, subject) {
+  const key = subject === 'maths' ? 'logs_maths_v1' : 'logs_physics_v1';
+  const logs = JSON.parse(localStorage.getItem(key) || '[]');
+  const current = logs.find(l => l.lesson === lesson);
+  const newVal = current ? !current.flagged : true;
+  logs.forEach(l => { if(l.lesson===lesson) l.flagged=newVal; });
+  localStorage.setItem(key, JSON.stringify(logs));
+  renderRevision();
+}
+
+function revChangeHours(lesson, subject, delta) {
+  const key = subject === 'maths' ? 'logs_maths_v1' : 'logs_physics_v1';
+  const logs = JSON.parse(localStorage.getItem(key) || '[]');
+  logs.forEach(l => { if(l.lesson===lesson) l.hours=Math.max(0,(l.hours||0)+delta); });
+  localStorage.setItem(key, JSON.stringify(logs));
+  renderRevision();
+}
+
+</script>
+</body>
+</html>
